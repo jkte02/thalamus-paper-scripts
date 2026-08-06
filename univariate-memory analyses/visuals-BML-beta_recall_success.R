@@ -94,6 +94,13 @@ pe_terms <- list(
   )
 )
 
+# Sanity check: warn if any expected fixed-effect column is absent.
+# Silent absence is treated as 0, so a name mismatch would quietly
+# reproduce the no-fixed-effects result (i.e., varying-slopes only).
+missing <- setdiff(paste0("b_", unique(unlist(lapply(pe_terms, names)))),
+                   names(posterior_df))
+if (length(missing)) message("No population-level column for: ", paste(missing, collapse = ", "))
+
 #--------------------
 # P+ Summary Indices 
 #--------------------
@@ -118,8 +125,13 @@ for (term in names(pe_terms)) {
     draws <- Reduce(`+`, # Reduce() adds together the list of weighted draw vectors
                     Map( # Map() applies a function to each (coef, weight) mask
                       function(coef, w) {
+                        
+                        # Population-level draws for this coefficient (brms names them "b_<coef>").
+                        # Returns 0 if the column isn't there, which adds harmlessly to the draws vector.
+                        fx <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                        
                         # We multiply each posterior draws vector by its corresponding weight
-                        w * get_mask_effect(posterior_df, mask, coef)
+                        w * (fx + get_mask_effect(posterior_df, mask, coef)) # Full pair-level effect = population-level draws + ROI-level deviation
                       },
                       names(weights), # First argument: the coefficient names (e.g., "pe_z:delay2")
                       weights # Second argument: their associated weights (e.g., 0.5)
@@ -230,8 +242,13 @@ for (term in names(pe_terms)) {
     draws <- Reduce(`+`, # Reduce() adds together the list of weighted draw vectors
                     Map( # Map() applies a function to each (coef, weight) mask
                       function(coef, w) {
+                        
+                        # Population-level draws for this coefficient (brms names them "b_<coef>").
+                        # Returns 0 if the column isn't there, which adds harmlessly to the draws vector.
+                        fx <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                        
                         # We multiply each posterior draws vector by its corresponding weight
-                        w * get_mask_effect(posterior_df, mask, coef)
+                        w * (fx + get_mask_effect(posterior_df, mask, coef)) # Full pair-level effect = population-level draws + ROI-level deviation
                       },
                       names(weights), # First argument: the coefficient names (e.g., "pe_z:delay2")
                       weights # Second argument: their associated weights (e.g., 0.5)
@@ -455,8 +472,11 @@ library(patchwork)
 mask_levels_full <- purrr::map_dfr(masks, function(mask) {
   weights <- pe_terms[["pe_main"]]  # reference term for ordering (can change)
   draws <- Reduce(`+`,
-                  Map(function(coef, w) w * get_mask_effect(posterior_df, mask, coef),
-                      names(weights), weights))
+                  Map(function(coef, w) {
+                    fx  <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                    w * (fx + get_mask_effect(posterior_df, mask, coef))
+                  }, 
+                  names(weights), weights))
   tibble(mask = mask, draw = draws)
 }) %>%
   group_by(mask) %>%
@@ -476,8 +496,11 @@ build_term_plot <- function(term,
   # ----- a. Gather draws & compute P+ for every ROI mask -----
   all_draws_df <- purrr::map_dfr(masks, function(mask) {
     draws <- Reduce(`+`,
-                    Map(function(coef, w) w * get_mask_effect(posterior_df, mask, coef),
-                        names(weights), weights))
+                    Map(function(coef, w) {
+                      fx  <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                      w * (fx + get_mask_effect(posterior_df, mask, coef))
+                    }, 
+                    names(weights), weights))
     tibble(
       mask = mask,
       draw = draws + rnorm(length(draws), 0, 1e-6)

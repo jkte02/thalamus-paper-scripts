@@ -96,6 +96,13 @@ fc_terms <- list(
   )
 )
 
+# Sanity check: warn if any expected fixed-effect column is absent.
+# Silent absence is treated as 0, so a name mismatch would quietly
+# reproduce the no-fixed-effects result (i.e., varying-slopes only).
+missing <- setdiff(paste0("b_", unique(unlist(lapply(fc_terms, names)))),
+                   names(posterior_df))
+if (length(missing)) message("No population-level column for: ", paste(missing, collapse = ", "))
+
 #--------------------
 # P+ Summary Indices 
 #--------------------
@@ -122,8 +129,13 @@ for (term in names(fc_terms)) {
     draws <- Reduce(`+`, # Reduce() adds together the list of weighted draw vectors
                     Map( # Map() applies a function to each (coef, weight) pair
                       function(coef, w) {
+                        
+                        # Population-level draws for this coefficient (brms names them "b_<coef>").
+                        # Returns 0 if the column isn't there, which adds harmlessly to the draws vector.
+                        fx <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                        
                         # We multiply each posterior draws vector by its corresponding weight
-                        w * get_pair_effect(posterior_df, roi1, roi2, coef)
+                        w * (fx + get_pair_effect(posterior_df, roi1, roi2, coef)) # Full pair-level effect = population-level draws + ROI-pair deviation
                       },
                       names(weights), # First argument: the coefficient names (e.g., "fc_mc:delay2")
                       weights # Second argument: their associated weights (e.g., 0.5)
@@ -238,8 +250,13 @@ for (term in names(fc_terms)) {
     draws <- Reduce(`+`, # Reduce() adds together the list of weighted draw vectors
                     Map( # Map() applies a function to each (coef, weight) pair
                       function(coef, w) {
+                        
+                        # Population-level draws for this coefficient (brms names them "b_<coef>").
+                        # Returns 0 if the column isn't there, which adds harmlessly to the draws vector.
+                        fx <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                        
                         # We multiply each posterior draws vector by its corresponding weight
-                        w * get_pair_effect(posterior_df, roi1, roi2, coef)
+                        w * (fx + get_pair_effect(posterior_df, roi1, roi2, coef)) # Full pair-level effect = population-level draws + ROI-pair deviation
                       },
                       names(weights), # First argument: the coefficient names (e.g., "fc_mc:delay2")
                       weights # Second argument: their associated weights (e.g., 0.5)
@@ -263,11 +280,25 @@ for (term in names(fc_terms)) {
   
   all_draws_df <- left_join(all_draws_df, ppd_df, by = "RP")
   
-  # ----- b. Re‑order ROI pairs by P+ (or by mean) -----
-  all_draws_df <- all_draws_df %>% 
-    mutate(RP = fct_reorder(RP, P_plus))
-  ppd_df <- ppd_df %>% 
-    mutate(RP = fct_reorder(RP, P_plus))
+  # ----- b. Re‑order ROI pairs by manual ordering -----
+  # Define your manual order (use en-dash "–" to match paste(..., sep = "–"))
+  manual_order <- c(
+    "HC–AT", "HC–MD", "HC–LGN", 
+    "AT–MPN", "AT–MTN", "AT–PMN", 
+    "MD–MPN", "MD–MTN", "MD–PMN",
+    "LGN–MPN", "LGN–MTN", "LGN–PMN"
+  )
+  
+  all_draws_df <- all_draws_df %>%
+    mutate(RP = factor(RP, levels = rev(manual_order)))
+  ppd_df <- ppd_df %>%
+    mutate(RP = factor(RP, levels = rev(manual_order)))
+  
+  # # ----- OR... b. Re‑order ROI pairs by P+ -----
+  # all_draws_df <- all_draws_df %>%
+  #   mutate(RP = fct_reorder(RP, P_plus))
+  # ppd_df <- ppd_df %>%
+  #   mutate(RP = fct_reorder(RP, P_plus))
   
   # ----- c. Build custom three-zone colour scale -----
   # 0‒0.15: purple → strong negative evidence
@@ -456,7 +487,7 @@ roi_pairs_split <- str_split(roi_pairs, "_") # Split each ROI pair into a list o
 
 # Function to extract and summarize posterior draws for a given term
 get_pair_effect <- function(posterior_df, roi1, roi2, term, w = c(0.5, 0.5)) { # need to divide by 2 to match default 0.5/0.5 mm weights; no need if you fit sum-coded mm with `scale=FALSE`)
-  (w[1] * posterior_df[[sprintf("r_mmnet1_labelnet2_label[%s,%s]", roi1, term)]] +
+  (w[1] * posterior_df[[sprintf("r_mmnet1_labelnet2_label[%s,%s]", roi1, term)]] + 
      w[2] * posterior_df[[sprintf("r_mmnet1_labelnet2_label[%s,%s]", roi2, term)]]
   )
 }
@@ -467,11 +498,17 @@ get_pair_effect <- function(posterior_df, roi1, roi2, term, w = c(0.5, 0.5)) { #
 
 # helper that returns a named list of draws for a given ROI pair
 get_delay_draws <- function(posterior_df, roi1, roi2) {
-  # individual components
-  fc_main     <- get_pair_effect(posterior_df, roi1, roi2, "fc_mc")
-  fc_delay    <- get_pair_effect(posterior_df, roi1, roi2, "fc_mc:delay2")
-  fc_window   <- get_pair_effect(posterior_df, roi1, roi2, "fc_mc:windowoffset")
-  fc_int3way  <- get_pair_effect(posterior_df, roi1, roi2, "fc_mc:delay2:windowoffset")
+  
+  # b(): population-level draws for a coefficient, or 0 if that column
+  #   isn't in posterior_df (e.g. a model with no population-level FC terms).
+  b <- function(nm) if (is.null(posterior_df[[nm]])) 0 else posterior_df[[nm]]
+  
+  # individual components;
+  # full pair-level effect = population-level draws + ROI-pair deviation
+  fc_main    <- b("b_fc_mc")                     + get_pair_effect(posterior_df, roi1, roi2, "fc_mc")
+  fc_delay   <- b("b_fc_mc:delay2")              + get_pair_effect(posterior_df, roi1, roi2, "fc_mc:delay2")
+  fc_window  <- b("b_fc_mc:windowoffset")        + get_pair_effect(posterior_df, roi1, roi2, "fc_mc:windowoffset")
+  fc_int3way <- b("b_fc_mc:delay2:windowoffset") + get_pair_effect(posterior_df, roi1, roi2, "fc_mc:delay2:windowoffset")
   
   # compose the two delay "conditions", marginalising over window
   list(
@@ -784,22 +821,29 @@ build_cond_plot <- function(cond,
   p
 }
 
-# OPTIONAL: Get ROi-pair levels ranked by P+ for a specific condition
-# Use this if you want to fix the ROI pair ordering of all plots to a set reference
+# OPTIONAL: Fix the ROI pair ordering of all plots to a set reference
+# Define your manual order (use en-dash "–" to match paste(..., sep = "–"))
+manual_order <- c(
+  "HC–AT", "HC–MD", "HC–LGN", 
+  "AT–MPN", "AT–MTN", "AT–PMN", 
+  "MD–MPN", "MD–MTN", "MD–PMN",
+  "LGN–MPN", "LGN–MTN", "LGN–PMN"
+)
+roi_levels_full <- rev(manual_order)
 
-reference_cond <- "delay2" # Choose reference condition
-
-roi_levels_full <- purrr::map_dfr(roi_pairs_split, function(pair) {
-  tibble(
-    RP   = paste(pair[1], pair[2], sep = "–"),
-    draw = get_delay_draws(posterior_df, 
-                               pair[1], pair[2])[[reference_cond]] #adjust reference condition here
-  )
-}) %>% 
-  group_by(RP) %>% 
-  summarise(P_plus = mean(draw > 0), .groups = "drop") %>% 
-  arrange(P_plus) %>% # fct_reorder()’s default
-  pull(RP) # vector of ordered levels
+# # OR... Run this instead to get ROI-pair levels ranked by P+ for a specific condition
+# reference_cond <- "delay2" # Choose reference condition
+# roi_levels_full <- purrr::map_dfr(roi_pairs_split, function(pair) {
+#   tibble(
+#     RP   = paste(pair[1], pair[2], sep = "–"),
+#     draw = get_delay_draws(posterior_df, 
+#                            pair[1], pair[2])[[reference_cond]] #adjust reference condition here
+#   )
+# }) %>% 
+#   group_by(RP) %>% 
+#   summarise(P_plus = mean(draw > 0), .groups = "drop") %>% 
+#   arrange(P_plus) %>% # fct_reorder()’s default
+#   pull(RP) # vector of ordered levels
 
 # Build each panel    
 fc_cond_plots <- list(

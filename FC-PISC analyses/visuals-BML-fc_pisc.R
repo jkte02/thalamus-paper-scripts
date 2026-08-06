@@ -43,7 +43,7 @@ roi_pairs <- unique(master_data$roi_pair) # Use the unique ROI pair strings dire
 roi_pairs_split <- str_split(roi_pairs, "_") # Split each ROI pair into a list of character vectors: list(c("HC", "AT"), c("MD", "PMN"), ...)
 
 # Function to extract and summarize posterior draws for a given term
-get_pair_effect <- function(posterior_df, roi1, roi2, term, w = c(0.5, 0.5)) { # need to divide by 2 to match default 0.5/0.5 mm weights; no need if you fit sum-coded mm with scale=FALSE)
+get_pair_effect <- function(posterior_df, roi1, roi2, term, w = c(0.5, 0.5)) { # need to divide by 2 to match default 0.5/0.5 mm weights; no need if you fit sum-coded mm with `scale=FALSE`)
   (w[1] * posterior_df[[sprintf("r_mmnet1_labelnet2_label[%s,%s]", roi1, term)]] +
      w[2] * posterior_df[[sprintf("r_mmnet1_labelnet2_label[%s,%s]", roi2, term)]]
   )
@@ -65,6 +65,13 @@ fc_terms <- list(
     `fc_mc:windowoffset` = 1
   )
 )
+
+# Sanity check: warn if any expected fixed-effect column is absent.
+# Silent absence is treated as 0, so a name mismatch would quietly
+# reproduce the no-fixed-effects result (i.e., varying-slopes only).
+missing <- setdiff(paste0("b_", unique(unlist(lapply(fc_terms, names)))),
+                   names(posterior_df))
+if (length(missing)) message("No population-level column for: ", paste(missing, collapse = ", "))
 
 #--------------------
 # P+ Summary Indices 
@@ -92,8 +99,13 @@ for (term in names(fc_terms)) {
     draws <- Reduce(`+`, # Reduce() adds together the list of weighted draw vectors
                     Map( # Map() applies a function to each (coef, weight) pair
                       function(coef, w) {
+                        
+                        # Population-level draws for this coefficient (brms names them "b_<coef>").
+                        # Returns 0 if the column isn't there, which adds harmlessly to the draws vector.
+                        fx <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                        
                         # We multiply each posterior draws vector by its corresponding weight
-                        w * get_pair_effect(posterior_df, roi1, roi2, coef)
+                        w * (fx + get_pair_effect(posterior_df, roi1, roi2, coef)) # Full pair-level effect = population-level draws + ROI-pair deviation
                       },
                       names(weights), # First argument: the coefficient names (e.g., "fc_mc:windowoffset")
                       weights # Second argument: their associated weights (e.g., 0.5)
@@ -204,8 +216,13 @@ for (term in names(fc_terms)) {
     draws <- Reduce(`+`, # Reduce() adds together the list of weighted draw vectors
                     Map( # Map() applies a function to each (coef, weight) pair
                       function(coef, w) {
+                        
+                        # Population-level draws for this coefficient (brms names them "b_<coef>").
+                        # Returns 0 if the column isn't there, which adds harmlessly to the draws vector.
+                        fx <- if (is.null(posterior_df[[paste0("b_", coef)]])) 0 else posterior_df[[paste0("b_", coef)]]
+                        
                         # We multiply each posterior draws vector by its corresponding weight
-                        w * get_pair_effect(posterior_df, roi1, roi2, coef)
+                        w * (fx + get_pair_effect(posterior_df, roi1, roi2, coef)) # Full pair-level effect = population-level draws + ROI-pair deviation
                       },
                       names(weights), # First argument: the coefficient names (e.g., "fc_mc:delay2")
                       weights # Second argument: their associated weights (e.g., 0.5)

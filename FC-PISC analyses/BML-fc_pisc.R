@@ -32,7 +32,8 @@ outcome_sd <- sd(master_data$MPN_isps, na.rm = TRUE) # Adjust accordingly!; MTN 
 #### Define the Bayesian model with separate and nested random effects ####
 bayesian_model <- brm(
   formula = bf(
-    MPN_isps ~ 1 + 
+    MPN_isps ~ 1 + # Replace with "1 + fc_mc + fc_mc:window +" to include population-level effects
+      
       # ROI-decomposed random intercepts (ξ₀ᵢ + ξ₀ⱼ) and FC slopes (ξ₁ᵢ + ξ₁ⱼ)
       (1 + fc_mc + fc_mc:window | mm(net1_label, net2_label)) + # Matrix-based ROI pair formulation; consider adding "weights = cbind(w, w), scale = FALSE" in future
       

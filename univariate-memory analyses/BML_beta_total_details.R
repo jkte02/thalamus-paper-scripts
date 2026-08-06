@@ -30,7 +30,8 @@ outcome_sd <- sd(master_data$true_total_d_norm, na.rm = TRUE) # Empirical SD is 
 #### Define the Bayesian model with separate and nested random effects ####
 bayesian_model <- brm(
   formula = bf(
-    true_total_d_norm ~ 1 + delay + 
+    true_total_d_norm ~ 1 + delay + # Replace with "1 + pe_z * delay + pe_z:window + pe_z:delay:window +" to include population-level effects
+      
       # ROI random intercepts and univariate slopes
       (1 + pe_z + pe_z:delay + pe_z:window + pe_z:delay:window | mask) +
 

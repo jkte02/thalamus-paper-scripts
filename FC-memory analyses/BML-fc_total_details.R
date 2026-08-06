@@ -35,7 +35,8 @@ outcome_sd <- sd(master_data$true_total_d_norm, na.rm = TRUE) # Empirical SD is 
 #### Define the Bayesian model with separate and nested random effects ####
 bayesian_model <- brm(
   formula = bf(
-    true_total_d_norm ~ 1 + delay + 
+    true_total_d_norm ~ 1 + delay + # Replace with "1 + fc_mc * delay + fc_mc:window + fc_mc:delay:window +" to include population-level effects
+      
       # ROI-decomposed random intercepts (ξ₀ᵢ + ξ₀ⱼ) and FC slopes (ξ₁ᵢ + ξ₁ⱼ)
       (1 + fc_mc + fc_mc:delay + fc_mc:window + fc_mc:delay:window | mm(net1_label, net2_label)) + # Matrix-based ROI pair formulation; consider adding "weights = cbind(w, w), scale = FALSE" in future
       

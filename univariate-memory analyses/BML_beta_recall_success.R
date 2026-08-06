@@ -28,7 +28,8 @@ master_data <- master_data %>%
 #### Define the Bayesian model with separate and nested random effects ####
 bayesian_model <- brm(
   formula = bf(
-    event_recalled ~ 1 + delay + 
+    event_recalled ~ 1 + delay + # Replace with "1 + pe_z * delay + pe_z:window + pe_z:delay:window +" to include population-level effects
+      
       # ROI random intercepts and univariate slopes
       (1 + pe_z + pe_z:delay + pe_z:window + pe_z:delay:window | mask) +
 

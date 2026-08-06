@@ -29,7 +29,8 @@ sd(master_data$fc_mc, na.rm = TRUE)
 #### Define the Bayesian model with separate and nested random effects ####
 bayesian_model <- brm(
   formula = bf(
-    event_recalled ~ 1 + delay + 
+    event_recalled ~ 1 + delay + # Replace with "1 + fc_mc * delay + fc_mc:window + fc_mc:delay:window +" to include population-level effects
+      
       # ROI-decomposed random intercepts (ξ₀ᵢ + ξ₀ⱼ) and FC slopes (ξ₁ᵢ + ξ₁ⱼ)
       (1 + fc_mc + fc_mc:delay + fc_mc:window + fc_mc:delay:window | mm(net1_label, net2_label)) + # Matrix-based ROI pair formulation; consider adding "weights = cbind(w, w), scale = FALSE" in future
       
