@@ -454,13 +454,13 @@ for (term in names(pe_terms)) {
 
 # Export chosen PE term of interest
 ggsave(
-  filename = "[insert filename here].png", # adjust ".png" or ".svg"
+  filename = "[insert filename here].tiff", # adjust ".tiff" or ".svg"
   plot     = pe_plots[["[insert FC term of interest here]"]], # Options: "pe_main", "pe_delay", "pe_window", "pe_delay_window"
-  device   = ragg::agg_tiff, # `ragg::agg_tiff` (png) OR `svglite::svglite` (svg)
+  device   = ragg::agg_tiff, # `ragg::agg_tiff` (tiff) OR `svglite::svglite` (svg)
   width    = 8.5, # 1-column = 8.5 cm; 1.5-column = 11.6 cm; 2-column = 17.6 cm
   height   = 6.5, # 1-column = 6.5 cm; 1.5-column = 9.5 cm; 2-column = 12.7 cm
   units    = "cm",
-  dpi      = 600 # set this for image formats (e.g., .png), ignore for vector formats (e.g., .svg)
+  dpi      = 600 # set this for image formats (e.g., .tiff), ignore for vector formats (e.g., .svg)
 )
 
 #-----------------------------------------------
@@ -484,7 +484,7 @@ mask_levels_full <- purrr::map_dfr(masks, function(mask) {
   arrange(P_plus) %>%
   pull(mask)
 
-# 2) Helper to build ONE term panel (very close to your original)
+# 2) Helper to build ONE term panel
 build_term_plot <- function(term,
                             mask_levels = NULL,
                             add_footnotes = TRUE,
@@ -527,12 +527,12 @@ build_term_plot <- function(term,
     ppd_df <- ppd_df %>% mutate(mask = factor(mask, levels = mask_levels))
   }
   
-  # ----- c. Three-zone colour scale (same as your script) -----
+  # ----- c. Three-zone colour scale -----
   col_vals  <- c("#440154", "#2A788E", "#DADADA", "#DADADA", "#5DC863", "#FDE725")
   anchor_raw <- c(0, 0.15, 0.15001, 0.85, 0.85001, 1)
   col_break  <- compress_mid_25_50_25$transform(anchor_raw)
   
-  # ----- d. Axis limits and ticks (keep your conditional override) -----
+  # ----- d. Axis limits and ticks -----
   xmin <- min(all_draws_df$draw)
   xmax <- max(all_draws_df$draw)
   xrange <- xmax - xmin
@@ -659,7 +659,7 @@ pe_panels <- list(
   ) # keep legend here (will be collected)
 )
 
-# 4) Post-hoc helpers (match your subset figure style)
+# 4) Post-hoc helpers
 theme_no_y <- theme(
   axis.title.y = element_blank(),
   axis.text.y  = element_blank(),
@@ -688,13 +688,13 @@ final_pe_plot <-
 # 6) Display
 final_pe_plot
 
-# 7) Export (match your subset figure dimensions / dpi)
+# 7) Export
 ggsave(
-  filename = "[insert filename here].png", # adjust ".png" or ".svg"
+  filename = "[insert filename here].tiff", # adjust ".tiff" or ".svg"
   plot     = final_pe_plot,
-  device   = ragg::agg_tiff, # `ragg::agg_tiff` (png) OR `svglite::svglite` (svg)
+  device   = ragg::agg_tiff, # `ragg::agg_tiff` (tiff) OR `svglite::svglite` (svg)
   width    = 17.6,
   height   = 12.7,
   units    = "cm",
-  dpi      = 600 # set this for image formats (e.g., .png), ignore for vector formats (e.g., .svg)
+  dpi      = 600 # set this for image formats (e.g., .tiff), ignore for vector formats (e.g., .svg)
 )

@@ -474,13 +474,13 @@ for (term in names(fc_terms)) {
 
 # Export chosen FC term of interest
 ggsave(
-  filename = "[insert filename here].png", # adjust ".png" or ".svg"
+  filename = "[insert filename here].tiff", # adjust ".tiff" or ".svg"
   plot     = fc_plots[["[insert FC term of interest here]"]], # Options: "fc_main", "fc_delay", "fc_window", "fc_delay_window"
-  device   = ragg::agg_tiff, # `ragg::agg_tiff` (png) OR `svglite::svglite` (svg)
+  device   = ragg::agg_tiff, # `ragg::agg_tiff` (tiff) OR `svglite::svglite` (svg)
   width    = 8.5, # 1-column = 8.5 cm; 1.5-column = 11.6 cm; 2-column = 17.6 cm
   height   = 6.5, # 1-column = 6.5 cm; 1.5-column = 9.5 cm; 2-column = 12.7 cm
   units    = "cm",
-  dpi      = 600 # set this for image formats (e.g., .png), ignore for vector formats (e.g., .svg)
+  dpi      = 600 # set this for image formats (e.g., .tiff), ignore for vector formats (e.g., .svg)
 )
 
 ##########################################################
@@ -911,11 +911,11 @@ final_fc_cond_plot
 
 # Export combined plot
 ggsave(
-  filename = "[insert filename here].png", # adjust ".png" or ".svg"
+  filename = "[insert filename here].tiff", # adjust ".tiff" or ".svg"
   plot     = final_fc_cond_plot, 
-  device   = ragg::agg_tiff, # `ragg::agg_tiff` (png) OR `svglite::svglite` (svg)
+  device   = ragg::agg_tiff, # `ragg::agg_tiff` (tiff) OR `svglite::svglite` (svg)
   width    = 17.6, # 1-column = 8.5 cm; 1.5-column = 11.6 cm; 2-column = 17.6 cm
   height   = 12.7, # 1-column = 6.5 cm; 1.5-column = 9.5 cm; 2-column = 12.7 cm
   units    = "cm",
-  dpi      = 600 # set this for image formats (e.g., .png), ignore for vector formats (e.g., .svg)
+  dpi      = 600 # set this for image formats (e.g., .tiff), ignore for vector formats (e.g., .svg)
 )
